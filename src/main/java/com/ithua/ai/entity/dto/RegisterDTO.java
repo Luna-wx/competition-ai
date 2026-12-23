@@ -4,6 +4,7 @@ import lombok.Data;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -20,6 +21,7 @@ public class RegisterDTO {
 
     /** 登录密码 */
     @NotBlank(message = "登录密码不能为空") @Size(min = 6, max = 32, message = "登录密码长度需为 6-32 位")
+    @Pattern(regexp = "\\S{6,32}", message = "登录密码需为 6-32 位且不能包含空格")
     private String password;
 
     /** 姓名 */

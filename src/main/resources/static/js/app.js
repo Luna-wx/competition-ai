@@ -99,7 +99,7 @@ function renderLogin(mode) {
   var root = document.getElementById('modal-root');
   if (root) root.innerHTML = '';
   var colleges = (App.dict && App.dict.colleges) || FALLBACK_COLLEGES;
-  var collegeOpts = '<option value="创新创业学院">创新创业学院</option>' + colleges.map(function (c) {
+  var collegeOpts = '<option value="">请选择所属学院（选填）</option>' + colleges.map(function (c) {
     return '<option value="' + esc(c) + '">' + esc(c) + '</option>';
   }).join('');
 
@@ -150,13 +150,13 @@ function renderLogin(mode) {
           '<div class="login-field"><label>登录账号</label><input id="reg-username" name="username" placeholder="学号或自定义账号"></div>' +
           '<div class="login-field"><label>真实姓名</label><input id="reg-realName" name="realName" placeholder="请输入姓名"></div>' +
         '</div>' +
-        '<div class="login-field"><label>登录口令</label><input id="reg-password" name="password" type="password" placeholder="6-20 位，包含字母与数字"></div>' +
+        '<div class="login-field"><label>登录口令</label><input id="reg-password" name="password" type="password" placeholder="6-32 位，不含空格（如 123456）"></div>' +
         '<div class="login-row">' +
-          '<div class="login-field"><label>所属学院</label><select id="reg-college" name="college">' + collegeOpts + '</select></div>' +
-          '<div class="login-field"><label>学号</label><input id="reg-studentNo" name="studentNo" placeholder="请输入学号"></div>' +
+          '<div class="login-field"><label>所属学院（选填）</label><select id="reg-college" name="college">' + collegeOpts + '</select></div>' +
+          '<div class="login-field"><label>学号（选填）</label><input id="reg-studentNo" name="studentNo" placeholder="请输入学号"></div>' +
         '</div>' +
-        '<div class="login-field"><label>手机号码</label><input id="reg-phone" name="phone" placeholder="11 位手机号"></div>' +
-        '<div class="login-field"><label>电子邮箱</label><input id="reg-email" name="email" type="email" placeholder="name@example.edu.cn"></div>' +
+        '<div class="login-field"><label>手机号码（选填）</label><input id="reg-phone" name="phone" placeholder="11 位手机号"></div>' +
+        '<div class="login-field"><label>电子邮箱（选填）</label><input id="reg-email" name="email" type="email" placeholder="name@example.edu.cn"></div>' +
         '<button type="submit" id="reg-submit" class="btn btn-primary btn-lg btn-block">注册学生账号</button>' +
         '<div class="login-tip">注册成功后使用该账号登录；比赛报名、材料提交、成长历程等学生端功能在登录后可见。</div>' +
       '</form>' +
@@ -224,11 +224,11 @@ function renderLogin(mode) {
       email: document.getElementById('reg-email').value.trim()
     };
     if (!d.username) { showError('请输入登录账号'); return; }
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(d.username)) { showError('登录账号需为 3-20 位字母、数字或下划线'); return; }
     if (!d.realName) { showError('请输入真实姓名'); return; }
-    if (!/^(?=.*[A-Za-z])(?=.*\d)[\S]{6,20}$/.test(d.password)) { showError('口令需为 6-20 位，且同时包含字母与数字'); return; }
-    if (!d.studentNo) { showError('请输入学号'); return; }
-    if (!/^1\d{10}$/.test(d.phone)) { showError('请输入正确的 11 位手机号码'); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { showError('请输入正确的电子邮箱'); return; }
+    if (!/^\S{6,32}$/.test(d.password)) { showError('口令需为 6-32 位，且不能包含空格（如 123456）'); return; }
+    if (d.phone && !/^1\d{10}$/.test(d.phone)) { showError('请输入正确的 11 位手机号码'); return; }
+    if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { showError('请输入正确的电子邮箱'); return; }
     var btn = document.getElementById('reg-submit');
     setBtnLoading(btn, true, '注册中…');
     try {

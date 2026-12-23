@@ -17,7 +17,7 @@ PAGES.settings = {
       var html = '<form id="us-form" autocomplete="off"><div class="form-grid">' +
         field('登录账号', inputHtml('us-username', 'username', u.username, { placeholder: '字母/数字/下划线，3-20 位', required: true }), { req: true }) +
         field('真实姓名', inputHtml('us-realName', 'realName', u.realName, { placeholder: '请输入真实姓名', required: true }), { req: true }) +
-        (rec ? '' : field('初始口令', inputHtml('us-password', 'password', 'Aa!123', { type: 'text', placeholder: '默认 Aa!123' }), { req: true, hint: '6-20 位，需同时包含字母与数字；默认口令 Aa!123' })) +
+        (rec ? '' : field('初始口令', inputHtml('us-password', 'password', 'Aa!123', { type: 'text', placeholder: '默认 Aa!123' }), { req: false, hint: '6-32 位，不含空格；留空则使用默认口令 Aa!123' })) +
         field('角色', selectHtml('us-role', 'role', [{ value: 'STUDENT', label: '学生' }, { value: 'ADMIN', label: '管理员' }], u.role || 'STUDENT', { required: true }), { req: true }) +
         field('所属学院', selectHtml('us-college', 'college', dd.colleges || FALLBACK_COLLEGES, u.college || '', { placeholder: '不限定 / 不设置' })) +
         field('学号', inputHtml('us-studentNo', 'studentNo', u.studentNo || '', { placeholder: '学生学号（选填）' })) +
@@ -34,13 +34,12 @@ PAGES.settings = {
           var btn = modal.querySelector('#us-save');
           btn.onclick = async function () {
             var v = formValues(modal.querySelector('#us-form'));
-            if (!rec) {
-              if (!v.username || v.username.length < 3) { toast('登录账号不少于 3 位', 'error'); return; }
-              if (!/^(?=.*[A-Za-z])(?=.*\d)[\S]{6,20}$/.test(v.password || '')) { toast('初始口令需 6-20 位且同时包含字母与数字', 'error'); return; }
-            }
+            var initPwd = (v.password || '').trim();
+            if (!rec && !/^[A-Za-z0-9_]{3,20}$/.test(v.username || '')) { toast('登录账号需为 3-20 位字母、数字或下划线', 'error'); return; }
+            if (!rec && initPwd && !/^\S{6,32}$/.test(initPwd)) { toast('初始口令需为 6-32 位且不能包含空格（留空默认 Aa!123）', 'error'); return; }
             if (!v.realName) { toast('请输入真实姓名', 'error'); return; }
             var body = { realName: v.realName, role: v.role, college: v.college, studentNo: v.studentNo, phone: v.phone, email: v.email, status: Number(v.status) };
-            if (!rec) { body.username = v.username; body.password = v.password; }
+            if (!rec) { body.username = v.username; body.password = initPwd || 'Aa!123'; }
             setBtnLoading(btn, true, '保存中…');
             try {
               if (rec) await api.put('/api/users/' + rec.id, body);
@@ -214,9 +213,9 @@ PAGES.profile = {
           '<div class="card"><div class="card-hd"><h3>修改登录口令</h3><span class="muted small">口令采用加盐摘要存储</span></div>' +
             '<div class="card-bd"><form id="pw-form" autocomplete="off"><div class="form-grid">' +
               field('当前口令', '<input class="input" type="password" id="pw-old" placeholder="请输入当前登录口令" autocomplete="current-password">', { full: true, req: true }) +
-              field('新口令', '<input class="input" type="password" id="pw-new" placeholder="6-20 位，同时包含字母与数字">', { req: true }) +
+              field('新口令', '<input class="input" type="password" id="pw-new" placeholder="6-32 位，不含空格">', { req: true }) +
               field('确认新口令', '<input class="input" type="password" id="pw-confirm" placeholder="再次输入新口令">', { req: true }) +
-              '</div><div class="step-hint mt12">' + icon('info', 14) + '<span>新口令长度 6-20 位，需同时包含字母与数字；修改成功后请牢记新口令，管理员重置口令后恢复为默认口令 Aa!123。</span></div>' +
+              '</div><div class="step-hint mt12">' + icon('info', 14) + '<span>新口令长度 6-32 位，不能包含空格；修改成功后请牢记新口令，管理员重置口令后恢复为默认口令 Aa!123。</span></div>' +
               '<div class="flex gap8 mt16"><button type="button" class="btn btn-primary" id="pw-save">修改登录口令</button></div></form></div></div>' +
         '</div>';
 
@@ -251,7 +250,7 @@ PAGES.profile = {
           var newP = document.getElementById('pw-new').value;
           var cfm = document.getElementById('pw-confirm').value;
           if (!oldP) { toast('请输入当前口令', 'error'); return; }
-          if (!/^(?=.*[A-Za-z])(?=.*\d)[\S]{6,20}$/.test(newP)) { toast('新口令需 6-20 位，且同时包含字母与数字', 'error'); return; }
+          if (!/^\S{6,32}$/.test(newP)) { toast('新口令需为 6-32 位且不能包含空格', 'error'); return; }
           if (newP !== cfm) { toast('两次输入的新口令不一致', 'error'); return; }
           if (newP === oldP) { toast('新口令不能与当前口令相同', 'error'); return; }
           setBtnLoading(btn2, true, '提交中…');

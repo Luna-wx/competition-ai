@@ -110,6 +110,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if (lambdaQuery().eq(User::getUsername, username).count() > 0) {
             throw new BusinessException("登录账号已存在，请更换");
         }
+        if (dto.getPassword() == null || !dto.getPassword().matches("\\S{6,32}")) {
+            throw new BusinessException("登录密码需为 6-32 位且不能包含空格");
+        }
         String salt = PasswordUtil.randomSalt();
         LocalDateTime now = LocalDateTime.now();
         User user = new User()
@@ -162,8 +165,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
     @Override
     public void changePassword(PasswordDTO dto) {
-        if (!dto.getNewPassword().equals(dto.getNewPassword().trim())) {
-            throw new BusinessException("新密码首尾不能包含空格");
+        if (!dto.getNewPassword().matches("\\S{6,32}")) {
+            throw new BusinessException("新密码需为 6-32 位且不能包含空格");
         }
         if (dto.getOldPassword().equals(dto.getNewPassword())) {
             throw new BusinessException("新密码不能与原密码相同");
@@ -212,8 +215,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new BusinessException("登录账号已存在，请更换");
         }
         String rawPassword = dto.getPassword() == null || dto.getPassword().isBlank() ? DEFAULT_PASSWORD : dto.getPassword();
-        if (rawPassword.length() < 6 || rawPassword.length() > 32) {
-            throw new BusinessException("初始密码长度需为 6-32 位");
+        if (!rawPassword.matches("\\S{6,32}")) {
+            throw new BusinessException("初始密码需为 6-32 位且不能包含空格");
         }
         String role = checkRole(dto.getRole());
         String salt = PasswordUtil.randomSalt();
