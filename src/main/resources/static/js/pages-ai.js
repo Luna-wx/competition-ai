@@ -34,7 +34,7 @@ PAGES.ai = {
         '</div>' +
         /* 智能问答 */
         '<div class="ai-tab-panel' + (activeTab === 'qa' ? '' : ' hidden') + '" id="ai-panel-qa">' +
-          '<div class="flex between gap8 wrap" style="padding:12px 18px;border-bottom:1px solid var(--border);background:#fcfdff">' +
+          '<div class="flex between gap8 wrap" style="padding:12px 18px;border-bottom:1px solid var(--border);background:var(--surface-3)">' +
             '<div class="small muted">支持多轮对话记忆、知识库检索增强与竞赛/报名/材料/成绩等业务数据工具调用；回答内容由 AI 生成，请以系统实际业务数据为准</div>' +
             '<button type="button" class="btn btn-xs" id="chat-new">' + icon('plus', 12) + '开启新对话</button>' +
           '</div>' +
@@ -43,7 +43,7 @@ PAGES.ai = {
             '<textarea id="chat-input" placeholder="请输入你的问题，例如：现在有哪些竞赛可以报名？报名名额满了会怎样？（Enter 发送，Shift+Enter 换行）"></textarea>' +
             '<button type="button" class="btn btn-primary" id="chat-send">' + icon('send', 14) + '发送</button>' +
           '</div>' +
-          '<div style="padding:10px 18px 16px;border-top:1px dashed var(--border);display:flex;gap:8px;flex-wrap:wrap;background:#fcfdff">' +
+          '<div style="padding:10px 18px 16px;border-top:1px dashed var(--border);display:flex;gap:8px;flex-wrap:wrap;background:var(--surface-3)">' +
             '<span class="muted small" style="line-height:24px">试试问：</span>' +
             ['现在有哪些竞赛可以报名？', '报名名额满了会怎样？', '材料提交截止后还能修改吗？', '评审成绩是怎么合成和排名的？', '成绩复核如何申请与处理？', '知识库中关于材料规范有哪些要求？'].map(function (q) {
               return '<button type="button" class="btn btn-xs btn-soft" data-ask="' + esc(q) + '">' + esc(q) + '</button>';

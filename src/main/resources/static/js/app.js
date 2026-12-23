@@ -162,6 +162,10 @@ function renderLogin(mode) {
       '</form>' +
       '<div class="login-copy">© 2026 学科竞赛管理服务系统 · 作者 wx · Spring Boot + Spring AI</div>' +
     '</div></div>' +
+    '<div class="login-tools">' +
+      '<button type="button" class="icon-btn" data-appearance="toggle-theme" title="切换深浅色模式" aria-label="切换深浅色模式">' + icon('moon', 17) + '</button>' +
+      '<button type="button" class="icon-btn" data-appearance="open-panel" title="外观与背景设置" aria-label="外观与背景设置">' + icon('palette', 17) + '</button>' +
+    '</div>' +
   '</div>';
 
   function showError(msg) {
@@ -248,6 +252,7 @@ function renderLogin(mode) {
 
   if (mode === 'register') document.getElementById('reg-username').focus();
   else document.getElementById('login-username').focus();
+  if (window.Appearance) Appearance.syncUI();
 }
 
 /* ---------------- 主框架（侧边导航 + 顶栏 + 内容区） ---------------- */
@@ -287,6 +292,8 @@ function renderShell() {
           '<button type="button" class="menu-toggle" id="menu-toggle" aria-label="展开导航">' + icon('menu', 20) + '</button>' +
           '<div><div class="topbar-title" id="topbar-title">首页看板</div><div class="topbar-crumb" id="topbar-crumb">工作台</div></div>' +
           '<div class="topbar-right">' +
+            '<button type="button" class="icon-btn" data-appearance="toggle-theme" title="切换深浅色模式" aria-label="切换深浅色模式">' + icon('moon', 17) + '</button>' +
+            '<button type="button" class="icon-btn" data-appearance="open-panel" title="外观与背景设置" aria-label="外观与背景设置">' + icon('palette', 17) + '</button>' +
             '<a class="topbar-ai" href="#/ai">' + icon('sparkles', 15) + '<span>AI 智能助手</span></a>' +
             '<a class="btn btn-sm btn-ghost" href="#/profile" title="个人中心">' + icon('user', 15) + '<span>' + esc(u.realName || u.username) + '</span></a>' +
           '</div>' +
@@ -315,6 +322,7 @@ function renderShell() {
     toast('已安全退出登录', 'info');
     renderLogin('login');
   };
+  if (window.Appearance) Appearance.syncUI();
 }
 
 function setActiveNav(key) {
