@@ -1,0 +1,27 @@
+# 云服务器 Docker Compose 部署（作者：wx）
+# 用法（在 stutest06 目录执行，需服务器已安装 Docker 与 compose 插件）：
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# 访问：http://<服务器公网IP>/（容器内 8080 映射到宿主机 80，可自行改端口）
+# 数据卷 app-data / app-uploads 持久化 H2 预览库与上传材料，容器重建数据不丢
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: competition-ai:latest
+    container_name: competition-ai
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: preview
+      JAVA_OPTS: -Xms256m -Xmx512m -Dfile.encoding=UTF-8
+      # Spring AI 密钥：真实密钥不写入仓库；取消下一行注释并填写，否则 AI 接口降级为本地规则模板
+      # DEEPSEEK_API_KEY: sk-xxxxxxxxxxxxxxxx
+    volumes:
+      - app-data:/app/data
+      - app-uploads:/app/uploads
+
+volumes:
+  app-data:
+  app-uploads:

@@ -1,0 +1,11 @@
+# ============================================================
+# 免 MySQL 预览模式（仅用于快速验收 / 无 MySQL 环境演示）
+# 启动方式：java -jar target/stutest06-0.0.1-SNAPSHOT.jar --spring.profiles.active=preview
+# 正式提交与生产环境请使用默认 application.yaml（MySQL 8）
+# ============================================================
+spring:
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:file:./data/competition_preview;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;AUTO_SERVER=TRUE;NON_KEYWORDS=YEAR,USER,VALUE
+    username: sa
+    password:

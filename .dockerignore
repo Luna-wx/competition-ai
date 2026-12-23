@@ -1,0 +1,12 @@
+# 云端镜像构建上下文过滤（作者：wx）
+# 仅保留可执行 JAR 与说明文件，排除运行时数据、构建中间产物与本地工具目录
+target/*
+!target/stutest06-0.0.1-SNAPSHOT.jar
+data/
+uploads/materials/
+uploads/demo/
+src/
+sql/
+.idea/
+*.iml
+*.log

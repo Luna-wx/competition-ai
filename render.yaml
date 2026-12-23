@@ -1,0 +1,24 @@
+# Render Blueprint 部署配置（作者：wx）
+# 用法：将 stutest06 目录内容推送到 GitHub 仓库后，在 Render 控制台 New → Blueprint 选择该仓库即可按本文件创建 Web Service。
+# 说明：
+#   - 平台按 Dockerfile 构建（base 镜像 eclipse-temurin:17-jre，直接使用仓库内已打包的 target/*.jar）
+#   - 默认 preview 模式（内嵌 H2），免数据库；免费套餐实例空闲会自动休眠，首次访问需等待唤醒
+#   - 免费套餐不支持持久磁盘（Persistent Disk）；如需数据持久化请在 Render 控制台升级套餐后挂载 Disk 到 /app/data 与 /app/uploads
+services:
+  - type: web
+    name: competition-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: preview
+      # Render 免费实例仅 512 MB 内存：使用精简 JVM 参数（串行 GC + 小堆），实测启动并完成 AI 问答峰值约 350 MB
+      - key: JAVA_OPTS
+        value: -Xms128m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k -Dfile.encoding=UTF-8
+      # Spring AI 密钥：真实密钥不写入仓库，sync: false 表示 Apply 时由 Render 控制台输入（仅存于云端环境变量）
+      - key: DEEPSEEK_API_KEY
+        sync: false

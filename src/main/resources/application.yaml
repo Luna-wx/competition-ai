@@ -1,0 +1,66 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: competition-ai
+  # 本地密钥文件（可选，不纳入 Git 仓库）：存放 DeepSeek API Key，避免把真实密钥写入源码
+  # 文件不存在时自动忽略；云端部署时通过环境变量 DEEPSEEK_API_KEY 注入
+  config:
+    import: optional:file:./config/ai-secret.yaml
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库配置修改位置：只需修改下面的数据库名、账号与密码
+    url: jdbc:mysql://localhost:3306/competition_manager?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&allowMultiQueries=true
+    username: root
+    password: 123456
+  sql:
+    init:
+      # 首次启动自动建表并写入演示数据（脚本幂等，可重复执行）
+      mode: always
+      encoding: UTF-8
+      schema-locations: classpath:sql/schema.sql
+      data-locations: classpath:sql/data.sql
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 60MB
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  mvc:
+    async:
+      request-timeout: 180000
+  ai:
+    openai:
+      # Spring AI 密钥配置位置：base-url 与 api-key
+      # 真实密钥不写入仓库：本地放在 config/ai-secret.yaml（已忽略提交），云端通过环境变量 DEEPSEEK_API_KEY 注入
+      # 未配置密钥时接口自动降级为本地规则模板回答，不影响系统其他功能
+      base-url: https://api.deepseek.com
+      api-key: ${DEEPSEEK_API_KEY:sk-please-set-your-api-key}
+      chat:
+        options:
+          model: deepseek-chat
+          temperature: 0.7
+    ollama:
+      # 课程框架预留的本地模型配置，未启动 Ollama 时不影响 OpenAI/DeepSeek 通道
+      base-url: http://localhost:11434
+      chat:
+        options:
+          model: qwen2.5:7b
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+
+logging:
+  level:
+    com.ithua.ai: info
+    org.springframework.ai: info
+
+app:
+  # 上传文件存储根目录（相对项目启动目录）
+  upload-dir: ./uploads

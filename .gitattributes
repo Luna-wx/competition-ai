@@ -1,0 +1,12 @@
+# 统一行尾：源码与部署文本入库统一为 LF；云端 Linux（Docker/Shell/Nginx）直接使用
+* text=auto
+*.sh text eol=lf
+*.service text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+Dockerfile text eol=lf
+*.jar binary
+*.pdf binary
+*.png binary
+*.docx binary

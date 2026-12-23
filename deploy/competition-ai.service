@@ -1,0 +1,16 @@
+[Unit]
+Description=Competition Management Service (Spring Boot + Spring AI, author: wx)
+After=network.target
+
+[Service]
+Type=simple
+User=competition
+WorkingDirectory=/opt/competition
+EnvironmentFile=/opt/competition/app.env
+ExecStart=/bin/sh -c 'exec java $JAVA_OPTS -jar /opt/competition/app.jar'
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

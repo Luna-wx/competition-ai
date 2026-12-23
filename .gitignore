@@ -1,0 +1,17 @@
+# 编译产物（保留已打包的可执行 JAR，供 Render / Zeabur 等平台直接按 Dockerfile 构建镜像）
+target/*
+!target/stutest06-0.0.1-SNAPSHOT.jar
+
+# 运行时数据（上传材料、本地预览库）
+data/
+uploads/materials/
+*.log
+
+# IDE 与系统文件
+.idea/
+*.iml
+.DS_Store
+
+# 本地私有密钥配置（不纳入版本库）
+config/ai-secret.yaml
+/config/
