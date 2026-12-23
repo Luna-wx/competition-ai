@@ -290,9 +290,9 @@ PAGES.competitions = {
               row.parentNode.removeChild(row);
             }
           });
+          var form = modal.querySelector('#cp-form');
           var saveBtn = modal.querySelector('#cp-save');
           async function save() {
-            var form = modal.querySelector('#cp-form');
             var v = formValues(form);
             if (!v.name || v.name.length < 4) { toast('竞赛名称不少于 4 个字', 'error'); return; }
             if (!v.startTime || !v.endTime || !v.signupStart || !v.signupEnd || !v.submitDeadline) { toast('请完整填写竞赛与报名时间', 'error'); return; }
