@@ -59,11 +59,15 @@ PAGES.apiconfig = {
     /** 构建当前表单对应的保存/测试请求体 */
     function buildBody(root) {
       var v = formValues(root.querySelector('#ac-form'));
+      var keyVal = (root.querySelector('#ac-key').value || '').trim() || null;
+      var keyAction = st.keyAction;
+      // 密钥框为空时绝不发送 update，保持「为空 = 沿用已保存密钥」的语义
+      if (!keyVal && keyAction === 'update') keyAction = 'keep';
       return {
         provider: v.provider || 'deepseek',
         billingMode: v.billingMode || 'FREE',
-        apiKey: (root.querySelector('#ac-key').value || '').trim() || null,
-        keyAction: st.keyAction,
+        apiKey: keyVal,
+        keyAction: keyAction,
         baseUrl: v.baseUrl || null,
         model: v.model || null,
         status: v.status === undefined ? 1 : Number(v.status),
@@ -142,7 +146,7 @@ PAGES.apiconfig = {
               field('单次计费单价（元）', inputHtml('ac-unitPrice', 'unitPrice', c.unitPrice, { type: 'number', step: '0.001', min: '0.001', max: '10', placeholder: '0.02' }),
                 { hint: '预付费 / 按次计费时生效，范围 0.001—10 元' }) +
               field('API Key', '<div class="api-key-row">' +
-                  '<input class="input" id="ac-key" type="password" placeholder="' + keyPlaceholder + '">' +
+                  '<input class="input" id="ac-key" type="password" autocomplete="new-password" placeholder="' + keyPlaceholder + '">' +
                   '<button type="button" class="btn btn-sm" id="ac-toggle-key" title="显示/隐藏密钥">' + icon('eye', 15) + '</button>' +
                   (c.hasApiKey ? '<button type="button" class="btn btn-sm" id="ac-clear-key" title="清空已保存密钥">' + icon('trash', 15) + '</button>' : '') +
                 '</div>', { full: true, hint: '为空表示沿用已保存密钥；填写新密钥将加密覆盖。BYOK 模式必填，可在服务商官网申请' }) +
@@ -224,6 +228,7 @@ PAGES.apiconfig = {
       var toggleBtn = root.querySelector('#ac-toggle-key');
       if (keyEl) keyEl.oninput = function () {
         if (keyEl.value.trim()) st.keyAction = 'update';
+        else if (st.keyAction === 'update') st.keyAction = 'keep';
       };
       if (toggleBtn) toggleBtn.onclick = function () {
         st.showKey = !st.showKey;

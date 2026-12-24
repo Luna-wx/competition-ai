@@ -139,15 +139,17 @@ public class UserApiConfigServiceImpl extends ServiceImpl<UserApiConfigMapper, U
             throw new BusinessException("选择自定义服务商时必须填写 OpenAI 兼容接口地址");
         }
 
-        // 密钥处理：keep 沿用旧密钥 / clear 清空 / update 或空按是否填写新密钥判断
+        // 密钥处理：clear 清空 / 填写了新密钥则加密覆盖 / 其余一律沿用旧密钥
+        // 说明：表单提示「为空表示沿用已保存密钥」，因此即使 keyAction=update 但未填新密钥，
+        // 也应沿用旧密钥，避免前端切换收费形式或浏览器自动填充导致 keyAction 与空密钥不一致时误报"格式无效"
         String action = dto.getKeyAction() == null ? "" : dto.getKeyAction().toLowerCase();
         String oldCipher = cfg.getApiKey();
         if ("clear".equals(action)) {
             cfg.setApiKey(null);
-        } else if ("update".equals(action) || (!"keep".equals(action) && !isBlank(dto.getApiKey()))) {
+        } else if (!isBlank(dto.getApiKey())) {
             String encrypted = crypto.encrypt(dto.getApiKey());
             if (encrypted == null) {
-                throw new BusinessException("API Key 格式无效，请检查后重试");
+                throw new BusinessException("API Key 加密失败，请检查后重试");
             }
             cfg.setApiKey(encrypted);
         } else {
@@ -306,12 +308,12 @@ public class UserApiConfigServiceImpl extends ServiceImpl<UserApiConfigMapper, U
         String provider = dto.getProvider() == null ? "deepseek" : dto.getProvider();
         String action = dto.getKeyAction() == null ? "" : dto.getKeyAction().toLowerCase();
 
-        // 解析密钥：表单新填 > 已保存密钥 > 平台默认
+        // 解析密钥：表单新填 > 已保存密钥 > 平台默认（空的密钥框不触发 update，避免空指针）
         String plainKey;
-        if ("update".equals(action) || (!"keep".equals(action) && !isBlank(dto.getApiKey()))) {
-            plainKey = dto.getApiKey().trim();
-        } else if ("clear".equals(action)) {
+        if ("clear".equals(action)) {
             plainKey = null;
+        } else if (!isBlank(dto.getApiKey())) {
+            plainKey = dto.getApiKey().trim();
         } else {
             plainKey = decryptKey(getOrInit(userId).getApiKey());
         }
