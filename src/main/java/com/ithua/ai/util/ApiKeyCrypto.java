@@ -24,11 +24,15 @@ import java.util.Base64;
 public class ApiKeyCrypto {
 
     private static final String ALGORITHM = "AES/CBC/PKCS5Padding";
-    private static final byte[] FIXED_IV = "wxCompAiIv2026!".getBytes(StandardCharsets.UTF_8);
+    /** AES/CBC 要求 IV 恰好 16 字节 */
+    private static final byte[] FIXED_IV = "wxCompAiIv2026!!".getBytes(StandardCharsets.UTF_8);
 
     private final SecretKeySpec keySpec;
 
     public ApiKeyCrypto(@Value("${app.api-key-secret:wx-competition-ai-secret-2026}") String secret) {
+        if (FIXED_IV.length != 16) {
+            throw new IllegalStateException("API 密钥加密 IV 必须为 16 字节，当前为 " + FIXED_IV.length);
+        }
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
             byte[] key = new byte[16];
