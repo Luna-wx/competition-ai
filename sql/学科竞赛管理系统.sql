@@ -491,3 +491,41 @@ INSERT IGNORE INTO operation_log (id,user_id,username,action,detail,create_time)
 INSERT IGNORE INTO operation_log (id,user_id,username,action,detail,create_time) VALUES (6,1,'admin','成绩合成','完成 2026 年大学生创新创业大赛校内选拔赛成绩合成','2026-10-26 10:00:00');
 INSERT IGNORE INTO operation_log (id,user_id,username,action,detail,create_time) VALUES (7,1,'admin','评审指派','为项目「校园二手图书循环交易平台」指派 3 位评审专家','2026-12-22 10:00:00');
 INSERT IGNORE INTO operation_log (id,user_id,username,action,detail,create_time) VALUES (8,1,'admin','成果登记','登记成果「面向应急物资配送的多目标调度软件」','2026-10-21 09:00:00');
+
+-- ========== 用户 API 配置中心与收费形式 ==========
+CREATE TABLE IF NOT EXISTS user_api_config (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE,
+  provider VARCHAR(32) DEFAULT 'deepseek',
+  api_key VARCHAR(512),
+  base_url VARCHAR(256),
+  model VARCHAR(80),
+  billing_mode VARCHAR(24) DEFAULT 'FREE',
+  quota INT DEFAULT 20,
+  used_count INT DEFAULT 0,
+  balance DECIMAL(10,2) DEFAULT 0,
+  unit_price DECIMAL(10,4) DEFAULT 0.02,
+  status TINYINT DEFAULT 1,
+  remark VARCHAR(255),
+  create_time DATETIME,
+  update_time DATETIME
+);
+
+CREATE TABLE IF NOT EXISTS ai_usage_record (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT,
+  username VARCHAR(50),
+  chat_type VARCHAR(20),
+  provider VARCHAR(32),
+  model VARCHAR(80),
+  billing_mode VARCHAR(24),
+  source VARCHAR(20),
+  prompt_tokens INT DEFAULT 0,
+  completion_tokens INT DEFAULT 0,
+  total_tokens INT DEFAULT 0,
+  cost DECIMAL(10,4) DEFAULT 0,
+  charged TINYINT DEFAULT 0,
+  success TINYINT DEFAULT 1,
+  message VARCHAR(255),
+  create_time DATETIME
+);

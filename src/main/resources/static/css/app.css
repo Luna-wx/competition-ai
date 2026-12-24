@@ -707,6 +707,30 @@ table.table .act { display: flex; gap: 4px; flex-wrap: nowrap; align-items: cent
 .step-hint { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; line-height: 1.6; }
 .avoid-tag { font-size: 11px; color: var(--warning); background: var(--warning-bg); border-radius: 4px; padding: 0 5px; }
 
+/* ---------- 用户配置中心：收费形式卡片 / 密钥输入 / 测试反馈 ---------- */
+.billing-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.billing-card {
+  text-align: left; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+  transition: all .15s; font-family: inherit;
+}
+.billing-card:hover { border-color: var(--primary); background: var(--primary-soft); }
+.billing-card.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px var(--primary-line); }
+.billing-hd { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.billing-hd svg { color: var(--primary); flex: none; }
+.billing-hd .badge { margin-left: auto; }
+.billing-desc { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 7px; }
+.api-key-row { display: flex; gap: 6px; align-items: center; }
+.api-key-row .input { flex: 1; min-width: 0; }
+.test-result {
+  margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 13px;
+  display: flex; align-items: flex-start; gap: 8px; line-height: 1.55; flex-wrap: wrap;
+}
+.test-result svg { flex: none; margin-top: 2px; }
+.test-result.ok { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-bg); }
+.test-result.err { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-bg); }
+@media (max-width: 700px) { .billing-grid { grid-template-columns: 1fr; } }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
   .login-page { grid-template-columns: 1fr; }

@@ -64,3 +64,5 @@ logging:
 app:
   # 上传文件存储根目录（相对项目启动目录）
   upload-dir: ./uploads
+  # 用户配置中心 API 密钥加密派生口令（生产环境建议通过环境变量覆盖）
+  api-key-secret: ${API_KEY_SECRET:wx-competition-ai-secret-2026}

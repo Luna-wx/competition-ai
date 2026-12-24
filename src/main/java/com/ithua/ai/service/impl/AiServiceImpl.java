@@ -1,26 +1,34 @@
 package com.ithua.ai.service.impl;
 
+import com.ithua.ai.config.DynamicChatClientFactory;
+import com.ithua.ai.constants.ApiConfigConstants;
 import com.ithua.ai.constants.SystemConstants;
 import com.ithua.ai.entity.dto.PolishDTO;
 import com.ithua.ai.entity.dto.ProposalDTO;
 import com.ithua.ai.entity.dto.QaDTO;
 import com.ithua.ai.entity.dto.RoadshowDTO;
 import com.ithua.ai.entity.po.AiKnowledge;
+import com.ithua.ai.entity.po.UserApiConfig;
 import com.ithua.ai.entity.vo.AiAnswerVO;
+import com.ithua.ai.entity.vo.BillingCheck;
 import com.ithua.ai.entity.vo.LoginUser;
 import com.ithua.ai.entity.vo.MessageVO;
 import com.ithua.ai.repository.ChatHistoryRepository;
 import com.ithua.ai.service.IAiChatLogService;
 import com.ithua.ai.service.IAiKnowledgeService;
 import com.ithua.ai.service.IAiService;
+import com.ithua.ai.service.IUserApiConfigService;
 import com.ithua.ai.util.UserContext;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -30,8 +38,10 @@ import java.util.UUID;
  * 1. 问答链路：知识库检索（RAG-lite）→ 拼接当前用户信息与问题 → ChatClient 携带会话记忆与业务工具（CompetitionTools）
  *    → 大模型自主决定是否 Function Calling 查询竞赛/报名/材料/成绩实时数据 → 生成回答；
  * 2. 润色 / 申报书 / 路演三条链路分别使用独立的系统提示词与 ChatClient，保证输出格式稳定；
- * 3. 所有调用都有本地降级：大模型不可用时（网络、额度、超时）自动切换为知识库或模板回复，保证系统可用；
- * 4. 每次调用写入 ai_chat_log 便于管理员审计与统计。
+ * 3. 每条链路统一经过「用户 API 配置中心」：按用户收费形式校验额度/余额并决定调用通道
+ *    （平台默认通道 / 用户自带密钥 BYOK 通道），调用后扣减额度并记录 tokens 与费用流水；
+ * 4. 所有调用都有本地降级：额度不足、密钥无效或大模型不可用时自动切换为知识库或模板回复，保证系统可用；
+ * 5. 每次调用写入 ai_chat_log 便于管理员审计与统计。
  *
  * @author wx
  * @since 2026-12-23
@@ -68,6 +78,12 @@ public class AiServiceImpl implements IAiService {
     @Resource
     private IAiChatLogService chatLogService;
 
+    @Resource
+    private IUserApiConfigService userApiConfigService;
+
+    @Resource
+    private DynamicChatClientFactory clientFactory;
+
     @Override
     public AiAnswerVO qa(QaDTO dto) {
         LoginUser user = UserContext.require();
@@ -91,22 +107,17 @@ public class AiServiceImpl implements IAiService {
             }
         }
         prompt.append("【用户问题】").append(question);
+
+        // 3. 经用户配置中心校验额度/通道后调用大模型
+        ModelCall call = callModel("qa", SystemConstants.QA_SYSTEM_PROMPT, prompt.toString(), chatId, true);
         String content;
         boolean fallback = false;
-        try {
-            // 3. 调用 Spring AI ChatClient：携带会话ID实现多轮记忆，工具由框架自动执行 Function Calling
-            content = qaClient.prompt()
-                    .user(prompt.toString())
-                    .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, chatId))
-                    .call()
-                    .content();
-            if (content == null || content.isBlank()) {
-                throw new IllegalStateException("大模型返回内容为空");
-            }
-        } catch (Exception e) {
-            log.warn("智能问答调用大模型失败，切换本地知识库降级回复：{}", e.getMessage());
-            content = fallbackQa(question, knowledgeList);
+        if (call.success) {
+            content = call.content;
+        } else {
+            content = prefixLimit(call) + fallbackQa(question, knowledgeList);
             fallback = true;
+            log.warn("智能问答调用大模型失败/受限，切换本地知识库降级回复：{}", call.error);
         }
         // 4. 会话历史索引（复用课程框架仓库）与对话记录落库
         chatHistoryRepository.save("qa", chatId);
@@ -124,17 +135,15 @@ public class AiServiceImpl implements IAiService {
         String content = dto.getContent().trim();
         String prompt = "【竞赛名称】" + (isBlank(dto.getCompetitionName()) ? "未提供" : dto.getCompetitionName().trim())
                 + "\n【通知草稿】\n" + content + "\n\n请在不改变事实信息的前提下，按系统要求的结构润色为正式竞赛通知。";
+        ModelCall call = callModel("polish", SystemConstants.POLISH_SYSTEM_PROMPT, prompt, null, false);
         String answer;
         boolean fallback = false;
-        try {
-            answer = polishClient.prompt().user(prompt).call().content();
-            if (answer == null || answer.isBlank()) {
-                throw new IllegalStateException("大模型返回内容为空");
-            }
-        } catch (Exception e) {
-            log.warn("通知润色调用大模型失败，切换本地模板降级：{}", e.getMessage());
-            answer = fallbackPolish(dto);
+        if (call.success) {
+            answer = call.content;
+        } else {
+            answer = prefixLimit(call) + fallbackPolish(dto);
             fallback = true;
+            log.warn("通知润色调用大模型失败/受限，切换本地模板降级：{}", call.error);
         }
         chatLogService.log("polish", content, answer);
         AiAnswerVO vo = new AiAnswerVO();
@@ -152,17 +161,15 @@ public class AiServiceImpl implements IAiService {
                 + "\n【项目简介】" + dto.getIntro().trim()
                 + "\n【已有亮点】" + nvl(dto.getHighlights())
                 + "\n\n请按系统要求输出申报书优化建议。";
+        ModelCall call = callModel("proposal", SystemConstants.PROPOSAL_SYSTEM_PROMPT, prompt, null, false);
         String answer;
         boolean fallback = false;
-        try {
-            answer = proposalClient.prompt().user(prompt).call().content();
-            if (answer == null || answer.isBlank()) {
-                throw new IllegalStateException("大模型返回内容为空");
-            }
-        } catch (Exception e) {
-            log.warn("申报书建议调用大模型失败，切换本地模板降级：{}", e.getMessage());
-            answer = fallbackProposal(dto);
+        if (call.success) {
+            answer = call.content;
+        } else {
+            answer = prefixLimit(call) + fallbackProposal(dto);
             fallback = true;
+            log.warn("申报书建议调用大模型失败/受限，切换本地模板降级：{}", call.error);
         }
         chatLogService.log("proposal", "项目：" + dto.getProjectName().trim() + "\n" + dto.getIntro().trim(), answer);
         AiAnswerVO vo = new AiAnswerVO();
@@ -180,17 +187,15 @@ public class AiServiceImpl implements IAiService {
                 + "\n【项目阶段】" + nvl(dto.getStage())
                 + "\n【项目简介】" + dto.getIntro().trim()
                 + "\n\n请按系统要求输出 5—6 分钟路演提示词方案。";
+        ModelCall call = callModel("roadshow", SystemConstants.ROADSHOW_SYSTEM_PROMPT, prompt, null, false);
         String answer;
         boolean fallback = false;
-        try {
-            answer = roadshowClient.prompt().user(prompt).call().content();
-            if (answer == null || answer.isBlank()) {
-                throw new IllegalStateException("大模型返回内容为空");
-            }
-        } catch (Exception e) {
-            log.warn("路演提示词调用大模型失败，切换本地模板降级：{}", e.getMessage());
-            answer = fallbackRoadshow(dto);
+        if (call.success) {
+            answer = call.content;
+        } else {
+            answer = prefixLimit(call) + fallbackRoadshow(dto);
             fallback = true;
+            log.warn("路演提示词调用大模型失败/受限，切换本地模板降级：{}", call.error);
         }
         chatLogService.log("roadshow", "项目：" + dto.getProjectName().trim() + "\n" + dto.getIntro().trim(), answer);
         AiAnswerVO vo = new AiAnswerVO();
@@ -217,6 +222,85 @@ public class AiServiceImpl implements IAiService {
     @Override
     public List<String> chatIds(String type) {
         return chatHistoryRepository.getChatIds(isBlank(type) ? "qa" : type);
+    }
+
+    /* ---------------- 用户配置驱动的统一调用入口 ---------------- */
+
+    /**
+     * 按当前登录用户的 API 配置与收费形式调用大模型，并计入用量与计费流水
+     */
+    private ModelCall callModel(String kind, String systemPrompt, String userPrompt, String chatId, boolean withMemory) {
+        LoginUser user = UserContext.require();
+        Long uid = user.getUserId();
+        BillingCheck check = userApiConfigService.checkBeforeCall(uid);
+        if (!check.isAllowed()) {
+            userApiConfigService.recordCall(uid, kind, check, false, 0, 0, check.getMessage());
+            return new ModelCall(null, 0, 0, check, false, check.getMessage());
+        }
+        ChatClient client = resolveClient(kind, uid, check, systemPrompt, withMemory);
+        try {
+            ChatResponse response;
+            if (withMemory && chatId != null) {
+                response = client.prompt()
+                        .user(userPrompt)
+                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, chatId))
+                        .call().chatResponse();
+            } else {
+                response = client.prompt().user(userPrompt).call().chatResponse();
+            }
+            String content = response == null || response.getResult() == null
+                    ? null : response.getResult().getOutput().getText();
+            int promptTokens = 0;
+            int completionTokens = 0;
+            Usage usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+            if (usage != null) {
+                promptTokens = usage.getPromptTokens() == null ? 0 : usage.getPromptTokens();
+                completionTokens = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens();
+            }
+            if (content == null || content.isBlank()) {
+                throw new IllegalStateException("大模型返回内容为空");
+            }
+            userApiConfigService.recordCall(uid, kind, check, true, promptTokens, completionTokens, null);
+            return new ModelCall(content, promptTokens, completionTokens, check, true, null);
+        } catch (Exception e) {
+            log.warn("[{}] 大模型调用失败，切换本地降级：{}", kind, e.getMessage());
+            userApiConfigService.recordCall(uid, kind, check, false, 0, 0, e.getMessage());
+            return new ModelCall(null, 0, 0, check, false, e.getMessage());
+        }
+    }
+
+    /**
+     * 根据收费形式决定通道：BYOK 走用户自带密钥动态客户端，其余走平台预置 ChatClient
+     */
+    private ChatClient resolveClient(String kind, Long uid, BillingCheck check, String systemPrompt, boolean withMemory) {
+        if (ApiConfigConstants.SOURCE_BYOK.equals(check.getSource())) {
+            UserApiConfig cfg = userApiConfigService.getOrInit(uid);
+            String plainKey = userApiConfigService.decryptKey(cfg.getApiKey());
+            Map<String, String> preset = ApiConfigConstants.PROVIDERS().get(cfg.getProvider());
+            String baseUrl = isNotBlank(cfg.getBaseUrl()) ? cfg.getBaseUrl()
+                    : (preset == null ? null : preset.get("baseUrl"));
+            String model = isNotBlank(cfg.getModel()) ? cfg.getModel()
+                    : (preset == null ? null : preset.get("model"));
+            return clientFactory.build(plainKey, baseUrl, model, systemPrompt, withMemory);
+        }
+        return switch (kind) {
+            case "polish" -> polishClient;
+            case "proposal" -> proposalClient;
+            case "roadshow" -> roadshowClient;
+            default -> qaClient;
+        };
+    }
+
+    /** 额度/余额不足时在降级内容前追加醒目提示 */
+    private String prefixLimit(ModelCall call) {
+        if (call.error != null && (call.error.contains("额度") || call.error.contains("余额") || call.error.contains("API Key"))) {
+            return "> " + call.error + "\n\n";
+        }
+        return "";
+    }
+
+    private record ModelCall(String content, int promptTokens, int completionTokens,
+                             BillingCheck check, boolean success, String error) {
     }
 
     /* ---------------- 本地降级模板 ---------------- */

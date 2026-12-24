@@ -90,6 +90,7 @@ spring:
 | 服务端口 | `application.yaml` → `server.port` | 默认 `8080`，被占用时可改端口或启动加 `--server.port=18080` |
 | 上传大小限制 | `spring.servlet.multipart.max-file-size` | 单文件 50MB、单请求 60MB（与前端上传校验一致） |
 | 上传存储目录 | `application.yaml` → `app.upload-dir` | 默认 `./uploads`（相对启动目录）；材料存 `uploads/materials/{竞赛ID}/{报名ID}/`，演示样例在 `uploads/demo/` |
+| 用户密钥加密口令 | `application.yaml` → `app.api-key-secret` | AES 加密用户配置中心保存的 API Key（默认 `wx-competition-ai-secret-2026`，生产环境建议用环境变量 `API_KEY_SECRET` 覆盖） |
 
 ## 四、启动与运行方式
 
@@ -137,6 +138,7 @@ java -jar target/stutest06-0.0.1-SNAPSHOT.jar --spring.profiles.active=preview -
 | --- | --- | --- |
 | 公共 | 登录 / 注册（`#/login`） | 管理员、学生双角色登录；学生在线注册（账号、口令校验；学号/手机/邮箱/学院选填） |
 | 公共 | 外观设置（登录页右上角 / 顶栏调色盘按钮） | 浅色 / 深色 / 跟随系统一键切换；6 种预设背景（默认、晨曦蓝、碧海青、森屿绿、暮霞橙、蓝图网格）与自定义上传背景图片；遮罩浓度与背景模糊调节；偏好保存在浏览器 localStorage（键 `wx_appearance`），刷新后保持 |
+| 公共 | API 配置中心（`#/apiconfig`） | 每个用户自助配置大模型 API（服务商 DeepSeek/OpenAI/通义千问/自定义、API Key、接口地址、模型）与收费形式（平台免费额度 20 次 / 自带密钥 BYOK / 预付费余额 / 按次计费）；密钥 AES 加密存储、页面脱敏展示；支持测试连接、模拟充值、恢复默认；查看本人用量与计费流水 |
 | 管理端 | 首页看板（`#/dashboard`） | 8 项核心指标、4 项待办提醒、竞赛与报名状态分布、获奖分布、近期截止竞赛 |
 | 管理端 | 竞赛发布（`#/competitions`） | 竞赛新增/编辑（名称、类型、级别、时间、名额、参赛要求、公假说明、报名/提交截止时间、多赛道）、状态流转（筹备中→报名中→已满→评审中→已公示→已结束，禁止越级）、详情与删除 |
 | 管理端 | 报名管理（`#/registrations`） | 多条件筛选分页、报名详情（团队/材料/审查记录）、修改、删除；名额满自动关闭报名 |
@@ -197,7 +199,7 @@ stutest06
         └── static                       前端 SPA（index.html、css/、js/、img/）
 ```
 
-## 七、数据库表结构概览（19 张表）
+## 七、数据库表结构概览（21 张表）
 
 | 业务域 | 表名 | 说明 |
 | --- | --- | --- |
@@ -210,6 +212,7 @@ stutest06
 | 成绩 | `score_result`、`score_appeal` | 成绩合成结果、复核申请 |
 | 成果 | `achievement`、`transform_track`、`follow_record` | 项目成果、转化单、跟进记录 |
 | 智能 | `ai_knowledge`、`ai_chat_log` | 本地知识库、AI 调用日志 |
+| 配置中心 | `user_api_config`、`ai_usage_record` | 用户 API 配置与收费形式（加密密钥、额度/余额/单价、启停）、AI 用量与计费流水（通道、tokens、费用、成功状态） |
 | 审计 | `operation_log` | 操作日志（登录、业务变更） |
 
 ## 八、核心业务规则速查
@@ -229,6 +232,7 @@ stutest06
 - **路演辅助**：`/ai/roadshow` 结合项目名称/参赛竞赛/简介/当前阶段，生成路演结构、开场收尾话术、PPT 页面提示词与答辩问题预演；
 - **知识库**：`ai_knowledge`（管理员维护：标题、分类、关键词、内容、状态），问答时自动检索注入上下文；
 - **日志审计**：每次调用写入 `ai_chat_log`（调用类型 chatType、用户 ID/账号、问题、回答、时间），管理员可在"AI 调用日志"按类型/用户/关键字检索并查看完整问答；
+- **用户 API 配置中心**：每个登录用户可在 `#/apiconfig` 独立配置服务商、API Key、接口地址与模型，并选择收费形式——`FREE`（平台赠送 20 次）、`BYOK`（自带密钥，`DynamicChatClientFactory` 按用户密钥与预设动态构建 `OpenAiChatModel`/`ChatClient`，不消耗平台额度）、`PREPAID`（预付费余额按次扣费，支持模拟充值）、`PAY_PER_USE`（按次记账后付费）。密钥经 `ApiKeyCrypto`（AES/CBC）加密落库，仅脱敏回传前端；`AiServiceImpl` 每次调用前由 `UserApiConfigService.checkBeforeCall` 校验额度/余额并决定通道，调用后扣减额度/余额并写入 `ai_usage_record`（含 tokens 与费用）；`\api\api-config` 系列接口提供保存、测试连接、用量流水、充值与恢复默认；
 - **降级策略**：模型不可用（网络、额度、超时等）时返回本地知识库/规则模板（`fallback=true`），界面显示"本地备用答复"徽标，不阻断业务。
 
 ## 十、测试与验收结果
@@ -236,7 +240,8 @@ stutest06
 | 验收项 | 方式 | 结果 |
 | --- | --- | --- |
 | 后端接口冒烟（权限、报名、材料锁、审查查重、专家指派、评分合成、复核、成果转化、统计、Spring AI 四能力真实调用、AI 日志） | Python 接口自动化脚本 | 120 项通过 / 0 项失败 |
-| 前端界面验收（登录校验、管理员 14 路由、学生 7 路由、弹窗、材料卡片、AI 知识库/日志标签） | 无头 Edge + CDP 自动化 | 33 项通过 / 0 项失败，无 JS 异常 |
+| 前端界面验收（登录校验、管理员 15 路由、学生 8 路由、弹窗、材料卡片、AI 知识库/日志标签、API 配置中心） | 无头 Edge + CDP 自动化 | 35 项通过 / 0 项失败，无 JS 异常 |
+| API 配置中心专项（免费额度扣减、预付费余额扣减、用量流水、余额不足拦截降级、BYOK 密钥错误提示、测试连接） | Python 接口自动化 + CDP 界面 | 全部通过，无 JS 异常 |
 | 外观设置验收（浅色/深色/跟随系统、预设背景、自定义图片上传压缩、遮罩/模糊、刷新持久化、恢复默认） | 无头 Edge + CDP 自动化（`_extract/e2e_appearance.mjs`） | 13 项通过 / 0 项失败，无 JS 异常 |
 | 界面截图人工审阅 | 登录页、看板、竞赛、审查、评分、成绩复核、成果、统计、AI、学生端等 | 布局统一、配色一致、无溢出与遮挡 |
 

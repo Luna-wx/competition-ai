@@ -32,6 +32,7 @@ var MENUS = {
     {
       group: '智能与系统', items: [
         { key: 'ai', label: 'Spring AI 助手', icon: 'robot' },
+        { key: 'apiconfig', label: 'API 配置中心', icon: 'key' },
         { key: 'settings', label: '系统设置', icon: 'settings' },
         { key: 'profile', label: '个人中心', icon: 'user' }
       ]
@@ -51,7 +52,10 @@ var MENUS = {
         { key: 'growth', label: '成长历程', icon: 'activity' }
       ]
     },
-    { group: '智能服务', items: [{ key: 'ai', label: 'Spring AI 助手', icon: 'robot' }] },
+    { group: '智能服务', items: [
+      { key: 'ai', label: 'Spring AI 助手', icon: 'robot' },
+      { key: 'apiconfig', label: 'API 配置中心', icon: 'key' }
+    ] },
     { group: '账户', items: [{ key: 'profile', label: '个人中心', icon: 'user' }] }
   ]
 };
